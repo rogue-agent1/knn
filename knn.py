@@ -1,42 +1,65 @@
 #!/usr/bin/env python3
-"""knn: K-nearest neighbors classifier."""
-import math, sys
+"""knn - K-Nearest Neighbors classifier and regressor."""
+import sys, math
 from collections import Counter
 
-def distance(a, b):
-    return math.sqrt(sum((x-y)**2 for x,y in zip(a,b)))
+def euclidean_dist(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
 
-def knn_classify(train_X, train_y, query, k=3):
-    dists = [(distance(query, x), y) for x, y in zip(train_X, train_y)]
-    dists.sort(key=lambda t: t[0])
-    neighbors = [y for _, y in dists[:k]]
-    return Counter(neighbors).most_common(1)[0][0]
+def manhattan_dist(a, b):
+    return sum(abs(x - y) for x, y in zip(a, b))
 
-def knn_regress(train_X, train_y, query, k=3):
-    dists = [(distance(query, x), y) for x, y in zip(train_X, train_y)]
-    dists.sort(key=lambda t: t[0])
-    neighbors = [y for _, y in dists[:k]]
-    return sum(neighbors) / len(neighbors)
+class KNN:
+    def __init__(self, k=3, metric="euclidean"):
+        self.k = k
+        self.metric = euclidean_dist if metric == "euclidean" else manhattan_dist
+        self.X = []
+        self.y = []
 
-def accuracy(train_X, train_y, test_X, test_y, k=3):
-    correct = sum(1 for x, y in zip(test_X, test_y) if knn_classify(train_X, train_y, x, k) == y)
-    return correct / len(test_y)
+    def fit(self, X, y):
+        self.X = list(X)
+        self.y = list(y)
+
+    def _neighbors(self, point):
+        dists = [(self.metric(point, x), label) for x, label in zip(self.X, self.y)]
+        dists.sort(key=lambda d: d[0])
+        return dists[:self.k]
+
+    def predict(self, point):
+        neighbors = self._neighbors(point)
+        labels = [label for _, label in neighbors]
+        return Counter(labels).most_common(1)[0][0]
+
+    def predict_proba(self, point):
+        neighbors = self._neighbors(point)
+        labels = [label for _, label in neighbors]
+        counts = Counter(labels)
+        total = sum(counts.values())
+        return {k: v / total for k, v in counts.items()}
+
+    def predict_regression(self, point):
+        neighbors = self._neighbors(point)
+        return sum(v for _, v in neighbors) / len(neighbors)
 
 def test():
-    X = [[0,0],[0,1],[1,0],[1,1],[5,5],[5,6],[6,5],[6,6]]
-    y = [0,0,0,0,1,1,1,1]
-    assert knn_classify(X, y, [0.5, 0.5], k=3) == 0
-    assert knn_classify(X, y, [5.5, 5.5], k=3) == 1
-    # Regression
-    yr = [0,1,1,2,10,11,11,12]
-    assert abs(knn_regress(X, yr, [0,0], k=1) - 0) < 0.01
-    # Accuracy
-    acc = accuracy(X, y, [[0,0],[6,6]], [0,1], k=3)
-    assert acc == 1.0
-    # Edge: k=1
-    assert knn_classify(X, y, [1,1], k=1) == 0
+    X = [[0,0],[1,0],[0,1],[5,5],[6,5],[5,6]]
+    y = ["A","A","A","B","B","B"]
+    knn = KNN(k=3)
+    knn.fit(X, y)
+    assert knn.predict([0.5, 0.5]) == "A"
+    assert knn.predict([5.5, 5.5]) == "B"
+    proba = knn.predict_proba([0.5, 0.5])
+    assert proba["A"] == 1.0
+    X2 = [[1],[2],[3],[4],[5]]
+    y2 = [2, 4, 6, 8, 10]
+    knn2 = KNN(k=2)
+    knn2.fit(X2, y2)
+    pred = knn2.predict_regression([2.5])
+    assert abs(pred - 5.0) < 0.01
+    knn3 = KNN(k=3, metric="manhattan")
+    knn3.fit(X, y)
+    assert knn3.predict([0, 0]) == "A"
     print("All tests passed!")
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "test": test()
-    else: print("Usage: knn.py test")
+    test() if "--test" in sys.argv else print("knn: K-Nearest Neighbors. Use --test")
