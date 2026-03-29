@@ -1,6 +1,13 @@
-# knn-classifier
-K-Nearest Neighbors classifier. Zero dependencies.
+# K-Nearest Neighbors
+
+K-Nearest Neighbors — zero-dependency, single-file Python CLI.
+
 ## Usage
+
 ```bash
-python3 knn.py --iris
+python3 knn.py --help
 ```
+
+## License
+
+MIT
